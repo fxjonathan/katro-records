@@ -959,3 +959,21 @@
   color: #e7e3d8 !important;
   text-align: center;
 }
+/* Mobile sleeve fix */
+@media (max-width: 600px) {
+  .hero-sleeve b.sleeve-katro,
+  .hero-sleeve i.sleeve-records {
+    font-size: clamp(13px, 4vw, 18px) !important;
+    letter-spacing: -0.03em !important;
+    line-height: 1.1 !important;
+    white-space: nowrap;
+  }
+
+  .hero-sleeve small {
+    font-size: 8px !important;
+    line-height: 1.5 !important;
+    letter-spacing: 0.06em !important;
+    bottom: 8% !important;
+    left: 10% !important;
+  }
+}

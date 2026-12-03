@@ -388,28 +388,47 @@ function exportCollections(format){
       <span>LIHAT DETAIL +</span>
     </summary>
     <div className="detail-metadata-grid">
-      {[
-        ['Identifier', selected.identifier || selected.metadata?.identifier],
-        ['Contributor', selected.metadata?.contributor],
-        ['Subject', selected.metadata?.subject],
-        ['Type', selected.metadata?.type],
-        ['Format', selected.metadata?.format],
-        ['Language', selected.metadata?.language],
-        ['Date', selected.metadata?.date],
+  {[
+    ['Identifier', selected.identifier || selected.metadata?.identifier],
+    ['Contributor', selected.metadata?.contributor],
+    ['Subject', selected.metadata?.subject],
+    ['Type', selected.metadata?.type],
+    ['Format', selected.metadata?.format],
+    ['Language', selected.metadata?.language],
+    ['Date', selected.metadata?.date]
+  ].filter(([label, value]) => value && String(value).trim())
+    .map(([label, value]) => (
+      <div className="detail-metadata-item" key={label}>
+        <small>{label}</small>
+        <p>{value}</p>
+      </div>
+    ))}
+
+  <div className="detail-metadata-columns">
+    {[
+      [
         ['Publisher', selected.metadata?.publisher],
-        ['Description', selected.metadata?.description],
         ['Source', selected.metadata?.source],
-        ['Relation', selected.metadata?.relation],
-        ['Coverage', selected.metadata?.coverage],
-        ['Rights', selected.metadata?.rights]
-      ].filter(([label, value]) => value && String(value).trim())
-        .map(([label, value]) => (
-          <div className="detail-metadata-item" key={label}>
-            <small>{label}</small>
-            <p>{value}</p>
-          </div>
-        ))}
-    </div>
+        ['Relation', selected.metadata?.relation]
+      ],
+      [
+        ['Description', selected.metadata?.description],
+        ['Rights', selected.metadata?.rights],
+        ['Coverage', selected.metadata?.coverage]
+      ]
+    ].map((column, index) => (
+      <div className="detail-metadata-stack" key={index}>
+        {column.filter(([label, value]) => value && String(value).trim())
+          .map(([label, value]) => (
+            <div className="detail-metadata-item" key={label}>
+              <small>{label}</small>
+              <p>{value}</p>
+            </div>
+          ))}
+      </div>
+    ))}
+  </div>
+</div>
   </details></div></div></div>}
 
 {page==='about'&&<section className="section about-page">

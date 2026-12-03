@@ -28,7 +28,14 @@ export default function KatroTimeline({items = [], imageFor, onSelect, loading =
   const renderItem = item => {
     const cover = imageFor(item);
     return <button type="button" className="ktl-item" key={item.id} onClick={() => onSelect(item)}>
-      <span className="ktl-cover">{cover ? <img src={cover} loading="lazy" alt=""/> : <Disc3 size={23}/>}</span>
+      <span className="ktl-cover">{cover ? <img
+  src={cover}
+  loading="lazy"
+  alt={item.title}
+  style={{
+    rotate:`${Number(item.metadata?.image_rotations?.[cover])||0}deg`
+  }}
+/> : <Disc3 size={23}/>}</span>
       <span className="ktl-info"><small>{item.category || 'Koleksi'}</small><b>{item.title || 'Tanpa judul'}</b>{item.artist && <span>{item.artist}</span>}</span>
       <ArrowUpRight className="ktl-arrow" size={17} aria-hidden="true"/>
     </button>;

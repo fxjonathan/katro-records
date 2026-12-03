@@ -50,7 +50,7 @@
 .detail-image{position:relative;display:block;min-width:0;min-height:400px;overflow:hidden;background:#e1e1d8;}
 .detail-gallery-track{display:flex;align-items:stretch;width:100%;height:100%;min-height:400px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
 .detail-gallery-track::-webkit-scrollbar{display:none;}
-.detail-gallery-slide{position:relative;flex:0 0 88%;height:auto;min-height:400px;scroll-snap-align:start;background:#deded5;}
+.detail-gallery-slide{position:relative;flex:0 0 100%;height:auto;min-height:400px;scroll-snap-align:start;background:#deded5;}
 .detail-gallery-slide img{display:block;width:100%;height:100%;min-height:400px;object-fit:cover;object-position:center;}
 .detail-gallery-slide>span{position:absolute;left:12px;bottom:12px;padding:6px 9px;background:var(--paper);color:var(--ink);font:8px 'DM Mono';letter-spacing:1px;}
 .gallery-arrow{position:absolute;top:50%;z-index:3;display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--line);background:#efefe9e8;color:var(--ink);transform:translateY(-50%);}
@@ -1076,4 +1076,566 @@
   .format-grid > .format-card:nth-child(-n+2) {
     border-bottom: 1px solid var(--line) !important;
   }
+}
+/* IMAGE ZOOM VIEWER */
+
+.katro-zoom-trigger {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.katro-zoom-hint {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  background: rgba(0,0,0,.8);
+  color: #fff;
+  font-size: 12px;
+  border-radius: 4px;
+}
+
+.katro-zoom-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(1000px, 94vw);
+  max-width: 94vw;
+  max-height: 94vh;
+  padding: 16px;
+  background: #181818;
+  color: #fff;
+  border: 1px solid #555;
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+
+.katro-zoom-dialog::backdrop {
+  background: rgba(0,0,0,.9);
+}
+
+.katro-zoom-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.katro-zoom-viewport {
+  width: 100%;
+  height: min(70vh, 700px);
+  overflow: auto;
+  background: #101010;
+}
+
+.detail-gallery-slide .katro-zoom-viewport img {
+  display: block;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  border-radius: 0;
+}
+
+.katro-zoom-controls {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.katro-zoom-toolbar button,
+.katro-zoom-controls button {
+  background: #303030;
+  color: #fff;
+  border: 1px solid #777;
+  padding: 8px 16px;
+  border-radius: 4px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.katro-zoom-controls button.active {
+  background: #ece8dd;
+  color: #181818;
+}
+
+.katro-zoom-dialog button:focus-visible,
+.katro-zoom-trigger:focus-visible {
+  outline: 3px solid #e5b94c;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .katro-zoom-dialog {
+    padding: 10px;
+  }
+
+  .katro-zoom-viewport {
+    height: 60vh;
+  }
+}
+.katro-zoom-controls {
+  gap: 16px;
+  padding: 10px 20px;
+}
+
+.katro-zoom-viewport {
+  touch-action: none;
+  overflow: hidden;
+  cursor: grab;
+}
+
+.katro-zoom-viewport:active {
+  cursor: grabbing;
+}
+
+.zoom-mobile-hint {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .zoom-desktop-hint {
+    display: none;
+  }
+
+  .zoom-mobile-hint {
+    display: inline;
+  }
+
+  .katro-zoom-controls button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+/* FINAL IMAGE LIGHTBOX */
+
+dialog.katro-zoom-dialog {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: hidden;
+  color: #fff;
+}
+
+dialog.katro-zoom-dialog::backdrop {
+  background: rgba(0,0,0,.18);
+}
+
+.katro-zoom-dialog .katro-zoom-viewport {
+  position: absolute;
+  inset: 60px 0 100px;
+  width: auto;
+  height: auto;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.katro-zoom-dialog .katro-zoom-viewport:active {
+  cursor: grabbing;
+}
+
+.detail-gallery-slide .katro-zoom-dialog .katro-zoom-viewport img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: auto;
+  height: auto;
+  max-width: 90%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  aspect-ratio: auto;
+  object-fit: contain;
+  transform-origin: center;
+  pointer-events: none;
+
+  border: 1.5px solid rgba(255,255,255,0.45);
+  border-radius: 6px;
+  background: rgba(255,255,255,0.03);
+  box-shadow: 0 16px 48px rgba(0,0,0,0.35);
+}
+  
+
+.katro-zoom-dialog .katro-zoom-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  left: auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(20,20,20,.85);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 10;
+}
+
+.katro-zoom-dialog .katro-zoom-controls {
+  position: absolute;
+  bottom: 35px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  width: max-content;
+  max-width: 95%;
+  margin: 0;
+  padding: 6px 18px;
+  background: rgba(20,20,20,.9);
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 50px;
+  z-index: 10;
+}
+
+.katro-zoom-dialog .katro-zoom-controls button {
+  background: transparent;
+  border: none;
+  color: white;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 5px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.katro-zoom-dialog .katro-zoom-controls output {
+  min-width: 45px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.katro-zoom-dialog .katro-zoom-instruction {
+  position: absolute;
+  bottom: 10px;
+  left: 0;
+  width: 100%;
+  margin: 0;
+  text-align: center;
+  color: white;
+  font-size: 12px;
+  text-shadow: 0 1px 4px black;
+}
+
+.katro-zoom-instruction .zoom-desktop-hint,
+.katro-zoom-instruction .zoom-mobile-hint {
+  position: static;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+.katro-zoom-instruction .zoom-mobile-hint {
+  display: none;
+}
+
+body:has(dialog.katro-zoom-dialog[open]) {
+  overflow: hidden;
+}
+
+@media (pointer: coarse) {
+  .katro-zoom-instruction .zoom-desktop-hint {
+    display: none;
+  }
+
+  .katro-zoom-instruction .zoom-mobile-hint {
+    display: inline;
+  }
+}
+
+@media (max-width: 600px) {
+  .katro-zoom-dialog .katro-zoom-controls {
+    gap: 8px;
+  }
+
+  .katro-zoom-dialog .katro-zoom-viewport {
+    inset: 65px 0 110px;
+  }
+} 
+dialog.katro-zoom-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+/* FIXED FRAME IMAGE VIEWER */
+
+.katro-zoom-dialog .katro-zoom-viewport {
+  --frame-max-width: min(88vw, 1000px);
+  --frame-max-height: calc(100dvh - 160px);
+
+  position: absolute;
+  inset: auto;
+  top: calc(50% - 22px);
+  left: 50%;
+
+  width: min(
+    var(--frame-max-width),
+    calc(var(--frame-max-height) * var(--photo-ratio, 1))
+  );
+
+  height: min(
+    var(--frame-max-height),
+    calc(var(--frame-max-width) / var(--photo-ratio, 1))
+  );
+
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  background: #171717;
+  border: 1px solid #d3cbb6;
+  border-radius: 4px;
+  box-shadow: 0 16px 60px rgba(0,0,0,.35);
+  touch-action: none;
+}
+
+.detail-gallery-slide .katro-zoom-dialog .katro-zoom-viewport img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+@media (max-width: 600px) {
+  .katro-zoom-dialog .katro-zoom-viewport {
+    --frame-max-width: 92vw;
+    --frame-max-height: calc(100dvh - 180px);
+  }
+}
+/* LIGHTBOX VISUAL REFINEMENT */
+
+dialog.katro-zoom-dialog::backdrop {
+  background: rgba(0,0,0,.25);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* Sembunyikan tombol X detail saat zoom */
+.detail-modal:has(.katro-zoom-dialog[open]) > .close {
+  visibility: hidden;
+}
+
+/* Floating controls */
+.katro-zoom-dialog .katro-zoom-controls {
+  bottom: 35px;
+  background: rgba(23,23,23,.96);
+  border: 1px solid rgba(211,203,182,.35);
+  gap: 12px;
+}
+
+.katro-zoom-dialog .katro-zoom-controls button:hover {
+  color: #d3a036;
+}
+
+.katro-zoom-dialog .katro-zoom-instruction {
+  bottom: 10px;
+  font-size: 12px;
+  opacity: .9;
+}
+/* LIGHTBOX PHOTO NAVIGATION */
+
+.katro-lightbox-arrow {
+  position: absolute;
+  top: calc(50% - 22px);
+  transform: translateY(-50%);
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  background: rgba(23,23,23,.9);
+  color: #f0eee5;
+  border: 1px solid rgba(211,203,182,.5);
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+  z-index: 15;
+  transition: background .2s, color .2s;
+}
+
+.katro-lightbox-prev {
+  left: 24px;
+}
+
+.katro-lightbox-next {
+  right: 24px;
+}
+
+.katro-lightbox-next svg {
+  transform: rotate(180deg);
+}
+
+.katro-lightbox-arrow:hover:not(:disabled) {
+  background: #d3a036;
+  color: #171717;
+}
+
+.katro-lightbox-arrow:disabled {
+  opacity: .25;
+  cursor: default;
+}
+
+.katro-lightbox-counter {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border-radius: 20px;
+  background: rgba(23,23,23,.85);
+  color: #f0eee5;
+  font: 12px 'DM Mono', monospace;
+  letter-spacing: 2px;
+}
+
+.katro-zoom-dialog .katro-zoom-controls button:disabled {
+  opacity: .3;
+  cursor: default;
+}
+
+@media (max-width: 600px) {
+  .katro-lightbox-arrow {
+    width: 44px;
+    height: 44px;
+  }
+
+  .katro-lightbox-prev {
+    left: 8px;
+  }
+
+  .katro-lightbox-next {
+    right: 8px;
+  }
+
+  .katro-lightbox-counter {
+    top: 18px;
+  }
+}
+/* LIGHTBOX OUTSIDE CLICK & PAN */
+
+dialog.katro-zoom-dialog {
+  cursor: zoom-out;
+}
+
+.katro-zoom-dialog .katro-zoom-viewport {
+  cursor: grab;
+}
+
+.katro-zoom-dialog .katro-zoom-viewport:active {
+  cursor: grabbing;
+}
+
+.katro-zoom-dialog .katro-zoom-controls,
+.katro-zoom-dialog .katro-lightbox-counter {
+  cursor: default;
+}
+
+.katro-zoom-dialog .katro-zoom-instruction,
+.katro-zoom-dialog .katro-lightbox-counter {
+  pointer-events: none;
+}
+/* Hide zoom icon */
+.katro-zoom-hint {
+  display: none;
+}
+/* Full-width gallery slide */
+
+.detail-gallery-track {
+  gap: 0;
+}
+
+.detail-gallery-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 100%;
+  max-width: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+/* Gallery image fit correction */
+
+.detail-gallery-slide {
+  background: #171717;
+}
+
+.detail-gallery-slide > .katro-zoom-trigger > img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  object-fit: contain;
+  object-position: center;
+  padding: 0;
+}
+/* SAVED PHOTO ORIENTATION */
+
+.katro-zoom-trigger {
+  position: relative;
+  container-type: size;
+  min-height: inherit;
+  overflow: hidden;
+}
+
+.detail-gallery-slide > .katro-zoom-trigger > img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  object-fit: contain;
+}
+
+.detail-gallery-slide > .katro-zoom-trigger > img[data-sideways="true"] {
+  width: 100cqh;
+  height: 100cqw;
+}
+
+.katro-zoom-dialog .katro-zoom-viewport {
+  container-type: size;
+}
+
+.detail-gallery-slide .katro-zoom-dialog .katro-zoom-viewport img[data-sideways="true"] {
+  width: 100cqh;
+  height: 100cqw;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
 }

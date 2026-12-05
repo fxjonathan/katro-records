@@ -31,7 +31,10 @@ export default function KatroTimeline({items = [], imageFor, onSelect, loading =
       <span className="ktl-cover">{cover ? <img
   src={cover}
   loading="lazy"
-  alt={item.title}
+  alt={
+  item.metadata?.image_alt_texts?.[cover]?.trim()
+  || `Foto koleksi ${item.title}`
+}
   style={{
     rotate:`${Number(item.metadata?.image_rotations?.[cover])||0}deg`
   }}

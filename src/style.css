@@ -1639,3 +1639,355 @@ dialog.katro-zoom-dialog {
   max-height: none;
   object-fit: contain;
 }
+/* ADMIN PHOTO ALT TEXT */
+
+.sortable-photos .photo-alt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  margin: 5px 0;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.sortable-photos .photo-alt-field textarea {
+  width: 100%;
+  min-height: 85px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  background: #f5f4ee;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.sortable-photos .photo-alt-field textarea:focus {
+  outline: 1px solid var(--red);
+  border-color: var(--red);
+}
+/* CARA MENGUTIP */
+
+.detail-copy dl .collection-citation {
+  align-items: flex-start;
+}
+
+.collection-citation dt {
+  flex-shrink: 0;
+}
+
+.collection-citation dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.collection-citation .citation-copy {
+  display: block;
+  width: fit-content;
+  margin: 6px 0 0 auto;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  font-size: .85em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.collection-citation .citation-copy:hover {
+  color: var(--red);
+}
+
+.collection-citation .citation-copy:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 3px;
+}
+
+.citation-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* INDEPENDENT DETAIL SCROLL */
+
+@media (min-width: 601px) {
+
+  .detail-modal:not(.has-media) {
+    height: 90dvh;
+    max-height: 90dvh;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  /* Panel foto tetap diam */
+
+  .detail-modal:not(.has-media) > .detail-image {
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+  }
+
+  .detail-modal:not(.has-media) .detail-gallery-track,
+  .detail-modal:not(.has-media) .detail-gallery-slide {
+    height: 100%;
+    min-height: 0;
+  }
+
+  /* Hanya panel informasi yang dapat di-scroll */
+
+  .detail-modal:not(.has-media) > .detail-copy {
+    min-height: 0;
+    min-width: 0;
+    overflow-y: hidden;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    box-sizing: border-box;
+    scrollbar-width: none;
+  }
+
+  /* Sembunyikan scrollbar saat metadata tertutup */
+
+  .detail-modal:not(.has-media) > .detail-copy::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Tampilkan scrollbar saat metadata terbuka */
+
+  .detail-modal:not(.has-media) > .detail-copy:has(.detail-metadata[open]) {
+    scrollbar-width: thin;
+    scrollbar-color: #a5a397 transparent;
+  }
+
+  .detail-modal:not(.has-media) > .detail-copy:has(.detail-metadata[open])::-webkit-scrollbar {
+    display: block;
+    width: 6px;
+  }
+
+  .detail-copy::-webkit-scrollbar-thumb {
+    background: #a5a397;
+    border-radius: 10px;
+  }
+
+  .detail-copy::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+/* LOCK SCROLL UNTIL METADATA IS OPEN */
+
+@media (min-width: 601px) {
+
+  .detail-modal:not(.has-media) > .detail-copy {
+    overflow-y: hidden !important;
+    scrollbar-width: none;
+  }
+
+  .detail-modal:not(.has-media) > .detail-copy:has(.detail-metadata[open]) {
+    overflow-y: auto !important;
+    scrollbar-width: thin;
+    scrollbar-color: #a5a397 transparent;
+  }
+
+  .detail-modal:not(.has-media) > .detail-copy:has(.detail-metadata[open])::-webkit-scrollbar {
+    display: block;
+    width: 6px;
+  }
+}
+/* HIDE METADATA SCROLLBAR */
+
+@media (min-width: 601px) {
+
+  .detail-modal:not(.has-media) > .detail-copy {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none;
+  }
+
+  .detail-modal:not(.has-media) > .detail-copy::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+  }
+
+  .detail-modal:not(.has-media) > .detail-copy:has(.detail-metadata[open]) {
+    scrollbar-width: none !important;
+    overflow-y: auto !important;
+  }
+}
+/* DOKUMENTASI ALAT - SPLIT VIDEO LAYOUT */
+
+@media (min-width: 601px) {
+
+  /* Layout dua kolom */
+
+  .detail-modal.has-media:has(> .media-cover-player > video) {
+    width: min(1000px, 100%);
+    height: 90dvh;
+    max-height: 90dvh;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  /* Video sebelah kiri */
+
+  .detail-modal.has-media:has(> .media-cover-player > video)
+  > .detail-media-player {
+    grid-column: 1;
+    grid-row: 1;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    border-bottom: none;
+    overflow: hidden;
+    justify-content: center;
+    padding: 24px !important;
+  }
+
+  /* Ukuran video */
+
+  .detail-modal.has-media:has(> .media-cover-player > video)
+  > .detail-media-player video {
+    width: auto;
+    height: auto;
+    min-height: 0;
+    max-width: 100%;
+    max-height: calc(90dvh - 100px);
+    object-fit: contain;
+    margin: 0 auto;
+  }
+
+  /* Informasi koleksi sebelah kanan */
+
+  .detail-modal.has-media:has(> .media-cover-player > video)
+  > .detail-copy {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    min-height: 0;
+    padding: 40px 35px;
+    overflow-x: hidden;
+    overflow-y: hidden;
+    overscroll-behavior-y: contain;
+    box-sizing: border-box;
+    scrollbar-width: none !important;
+  }
+
+  /* Aktifkan scroll ketika metadata dibuka */
+
+  .detail-modal.has-media:has(> .media-cover-player > video)
+  > .detail-copy:has(.detail-metadata[open]) {
+    overflow-y: auto !important;
+  }
+
+  /* Sembunyikan scrollbar */
+
+  .detail-modal.has-media:has(> .media-cover-player > video)
+  > .detail-copy::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+  }
+
+  /* Tombol tutup tetap diam */
+
+  .detail-modal.has-media:has(> .media-cover-player > video)
+  > .close {
+    z-index: 5;
+  }
+
+}
+/* ARCHIVE COLLECTION CARD REFINEMENT */
+
+.archive-page .collection-grid {
+  align-items: stretch;
+}
+
+.archive-page .collection-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+  background: #e8e5da;
+  border: 1px solid var(--line);
+  box-sizing: border-box;
+  text-align: left;
+  transition: border-color .2s, background .2s;
+}
+
+/* Background foto dengan tekstur halus */
+
+.archive-page .collection-card .cover {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  background-color: #d9d5c9;
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      transparent 0px,
+      transparent 4px,
+      rgba(0,0,0,.018) 4px,
+      rgba(0,0,0,.018) 5px
+    );
+  border-bottom: 1px solid var(--line);
+}
+
+/* Informasi koleksi */
+
+.archive-page .collection-card .card-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: 1;
+  width: 100%;
+  padding: 14px;
+  box-sizing: border-box;
+}
+
+.archive-page .collection-card .card-info small {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+/* Efek hover tanpa menggeser kartu */
+
+.archive-page .collection-card:hover {
+  background: #eee9dc;
+  border-color: #b28523;
+  transform: none;
+}
+
+.archive-page .collection-card:focus-visible {
+  outline: 2px solid #b28523;
+  outline-offset: 3px;
+}
+/* ARCHIVE - SOFT GALLERY BACKGROUND */
+
+.archive-page .collection-card .cover {
+  background: radial-gradient(
+    ellipse at 50% 35%,
+    #e7e3d7 0%,
+    #d9d4c7 55%,
+    #c7c1b2 100%
+  );
+}
+.archive-page .collection-card .cover {
+  transition: filter .25s ease;
+}
+
+.archive-page .collection-card:hover .cover {
+  filter: brightness(1.035);
+}

@@ -10,6 +10,7 @@
   import KatroBulkImport from './KatroBulkImport.jsx';
   import KatroBatchOCR from './KatroBatchOCR.jsx';
   import KatroBulkRotate from './KatroBulkRotate.jsx';
+  import KatroBulkAltText from './KatroBulkAltText.jsx';
   const supabaseUrl=import.meta.env.VITE_SUPABASE_URL, supabaseKey=import.meta.env.VITE_SUPABASE_ANON_KEY;
   const db=supabaseUrl&&supabaseKey?createClient(supabaseUrl,supabaseKey):null;
   const categories=['Semua','Vinyl','Kaset Pita','VCD Lagu','VCD Film','Audio Lagu','Dokumentasi Alat'];
@@ -94,11 +95,67 @@ function AdminImage({src, alt = ''}) {
     : <Lock size={20}/>;
 }
 
+function imageAlt(altTexts,src,fallback){
+  return String(altTexts?.[src] || '').trim() || fallback;
+}
+
+function CollectionCitation({item}){
+  const [copyStatus,setCopyStatus] = useState('');
+
+  const artist = item.artist || item.metadata?.creator
+    || 'Kreator tidak diketahui';
+
+  const title = item.title || item.metadata?.title
+    || 'Koleksi tanpa judul';
+
+  const year = item.year || 't.t.';
+
+  const identifier = item.identifier
+    || item.metadata?.identifier;
+
+  const citation =
+    `${artist}, ${title} (${year}), `+
+    `${identifier ? `${identifier}, ` : ''}`+
+    `Katro Records.`;
+
+  async function copyCitation(){
+    try{
+      await navigator.clipboard.writeText(citation);
+      setCopyStatus('Sitasi berhasil disalin.');
+    }catch{
+      setCopyStatus('Silakan salin teks secara manual.');
+    }
+  }
+
+  return (
+  <div className="collection-citation">
+    <dt>Cara mengutip</dt>
+    <dd>
+      <span>{citation}</span>
+
+      <button
+        type="button"
+        className="citation-copy"
+        onClick={copyCitation}
+      >
+        {copyStatus === 'Sitasi berhasil disalin.'
+          ? '✓ Tersalin'
+          : 'Salin sitasi'}
+      </button>
+
+      <span className="citation-status" role="status">
+        {copyStatus}
+      </span>
+    </dd>
+  </div>
+);
+}
+
 function photoAngle(rotations,src){
   return Number(rotations?.[src]) || 0;
 }
 
-function ZoomableImage({src, alt, photos=[src], index=0, title='', rotations={}}) {
+function ZoomableImage({src, alt, photos=[src], index=0, title='', rotations={}, altTexts={}}) {
   const dialogRef = useRef(null);
   const viewportRef = useRef(null);
   const pointers = useRef(new Map());
@@ -111,9 +168,11 @@ function ZoomableImage({src, alt, photos=[src], index=0, title='', rotations={}}
   const activeSrc = photos[activeIndex] || src;
   const activeRotation = photoAngle(rotations,activeSrc);
   const originalRotation = photoAngle(rotations,src);
-  const activeAlt = title
-    ? `${title} - foto ${activeIndex+1}`
-    : alt;
+  const activeAlt = imageAlt(
+  altTexts,
+  activeSrc,
+  title ? `${title} - foto ${activeIndex+1}` : alt
+);
 
   const clamp = n => Math.max(1,Math.min(8,n));
 
@@ -623,6 +682,7 @@ const reprocessOcr = fd.get('reprocess_ocr') === 'on';
         condition: read('condition'), description: read('description'),
         identifier: read('identifier') || null,
         metadata: {
+          ...(editing?.metadata || {}),
           identifier: read('identifier'),
           content_description: read('content_description'),
           title: read('title'),
@@ -761,7 +821,18 @@ const { error: uploadError } = await db.storage
   row.images.push(data.publicUrl);
 }
       }
-      setSaveStep('Menyimpan data koleksi...');
+      row.metadata.image_alt_texts = Object.fromEntries(
+  ordered.map((photo,index)=>[
+    row.images[index],
+    String(
+      photo.altText ??
+      editing?.metadata?.image_alt_texts?.[photo.url] ??
+      ''
+    ).trim()
+  ]).filter(([url,text])=>url && text)
+);
+
+setSaveStep('Menyimpan data koleksi...');
       let result;
       if (editing?.id != null) {
         result = await db.from('collections').update(row).eq('id', editing.id).select('id');
@@ -902,7 +973,11 @@ function exportCollections(format){
 <section className="editorial-pick"><div className="pick-heading"><span>FROM THE SHELVES / 001</span><b>OBJECTS WITH<br/>A PAST.</b><p>Setiap media punya bentuk, tekstur, dan cara dengarnya sendiri.</p><button className="text-link" onClick={()=>go('archive')}>BROWSE ALL OBJECTS <ArrowUpRight size={15}/></button></div><div className="pick-images">{items.slice(0,3).map((x,i)=><button key={x.id} className={'pick-item pick-'+i} onClick={()=>setSelected(x)}>{imageFor(x)?<img
   src={imageFor(x)}
   loading="lazy"
-  alt={x.title}
+  alt={imageAlt(
+  x.metadata?.image_alt_texts,
+  imageFor(x),
+  `Foto koleksi ${x.title}`
+)}
   style={{
     rotate:`${photoAngle(x.metadata?.image_rotations,imageFor(x))}deg`
   }}
@@ -911,20 +986,33 @@ function exportCollections(format){
   {page==='archive'&&<section className="section archive-page"><div className="eyebrow">THE COLLECTION DATABASE</div><h1 className="page-title">Digital <em>Archive.</em></h1><p className="muted">Temukan rilisan fisik yang terdokumentasi di Katro Records.</p><div className="archive-tools"><div className="searchbox"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cari judul, artis, genre, atau kode arsip..."/></div><button className={`filter-toggle ${filterOpen?'active':''}`} onClick={()=>setFilterOpen(v=>!v)} aria-expanded={filterOpen}><SlidersHorizontal size={16}/> Filter</button><div className="export-buttons"><button className="filter-toggle" onClick={()=>exportCollections('csv')}><Archive size={16}/> CSV</button><button className="filter-toggle" onClick={()=>exportCollections('json')}><Archive size={16}/> JSON</button></div><span>{filtered.length} koleksi ditemukan</span></div>{filterOpen&&<div className="archive-filter-panel"><div className="archive-filter-head"><b>Filter koleksi</b><button type="button" className="filter-reset" onClick={resetFilters}>Reset filter</button></div><div className="archive-filter-fields"><label>Kategori<select value={category} onChange={e=>{setCategory(e.target.value);setYearFrom("");setYearTo("");}}>{categories.filter(c=>c!=='Audio Lagu').map(c=><option key={c} value={c}>{c}</option>)}</select></label><label>Genre<select value={genreFilter} onChange={e=>setGenreFilter(e.target.value)}><option value="Semua">Semua genre</option>{genres.map(g=><option key={g} value={g}>{g}</option>)}</select></label><div className="year-filter"><b>Tahun rilis</b><div className="year-filter-values"><span>{hasYearData?(yearFrom||minAvailableYear):"—"}</span><span>{hasYearData?(yearTo||maxAvailableYear):"—"}</span></div>{hasYearData?<><div className="year-range-inputs" style={{'--range-start':`${rangeStartPercent}%`,'--range-end':`${rangeEndPercent}%`}}><input aria-label="Tahun minimum" type="range" min={minAvailableYear} max={maxAvailableYear} value={selectedYearFrom} disabled={minAvailableYear===maxAvailableYear} onChange={e=>{const v=Number(e.target.value);setYearFrom(String(v));if(v>selectedYearTo)setYearTo(String(v));}}/><input aria-label="Tahun maksimum" type="range" min={minAvailableYear} max={maxAvailableYear} value={selectedYearTo} disabled={minAvailableYear===maxAvailableYear} onChange={e=>{const v=Number(e.target.value);setYearTo(String(v));if(v<selectedYearFrom)setYearFrom(String(v));}}/></div><small className="muted">{minAvailableYear===maxAvailableYear?'Hanya tersedia satu tahun rilis untuk pilihan ini.':'Geser kedua penanda untuk menentukan rentang tahun.'}</small></>:<small className="muted year-empty">Belum ada data tahun rilis untuk kategori dan genre ini.</small>}</div></div></div>}<div className="filters">{categories.filter(c=>c!=='Audio Lagu').map(c=><button className={category===c?'active':''} onClick={()=>{setCategory(c);setYearFrom("");setYearTo("");}} key={c}>{c}</button>)}</div>{loading?<p>Memuat arsip...</p>:<div className="collection-grid">{filtered.map(x=><button className="collection-card" key={x.id} onClick={()=>setSelected(x)}><div className="cover">{imageFor(x)?<img
   src={imageFor(x)}
   loading="lazy"
-  alt={x.title}
+  alt={imageAlt(
+  x.metadata?.image_alt_texts,
+  imageFor(x),
+  `Foto koleksi ${x.title}`
+)}
   style={{
     rotate:`${photoAngle(x.metadata?.image_rotations,imageFor(x))}deg`
   }}
 />:<div className="no-cover"><img className="default-katro-cover" src="/logo-katro.webp" alt="Katro Records"/><span>KATRO RECORDS</span></div>}<span className="format-tag">{x.category}</span></div><div className="card-info"><h3>{x.title}</h3><p>{x.artist||'Artis belum dicatat'}</p>{x.metadata?.content_description&&<p className="card-description">{x.metadata.content_description}</p>}<small>{x.genre||'Genre belum dicatat'}</small></div></button>)}</div>}{filtered.length===0&&<div className="empty">Tidak ada koleksi yang cocok dengan pencarian.</div>}</section>}
   {selected&&<div className="modal-back" onClick={()=>setSelected(null)}><div className={`detail-modal${selected.metadata?.media?.url?` has-media${imagesFor(selected).length?' has-photos':' no-photos'}`:''}`} onClick={e=>e.stopPropagation()}><button className="close" onClick={()=>setSelected(null)}><X/></button><div className={`detail-image${(['Audio Lagu','Dokumentasi Alat'].includes(selected.category)&&selected.metadata?.media?.url)?' media-cover-hidden':''}`}>{imagesFor(selected).length?<><div className="detail-gallery-track" ref={galleryRef}>{imagesFor(selected).map((src,i)=><div className="detail-gallery-slide" key={`${src}-${i}`}><ZoomableImage
   src={src}
-  alt={`${selected.title} - foto ${i+1}`}
+  alt={imageAlt(
+  selected.metadata?.image_alt_texts,
+  src,
+  `${selected.title} - foto ${i+1}`
+)}
   photos={imagesFor(selected)}
   index={i}
   title={selected.title}
   rotations={selected.metadata?.image_rotations || {}}
+altTexts={selected.metadata?.image_alt_texts || {}}
 /><span>{String(i+1).padStart(2,'0')} / {String(imagesFor(selected).length).padStart(2,'0')}</span></div>)}</div>{imagesFor(selected).length>1&&<><button className="gallery-arrow gallery-prev" onClick={()=>galleryRef.current?.scrollBy({left:-galleryRef.current.clientWidth,behavior:'smooth'})} aria-label="Foto sebelumnya"><ChevronLeft/></button><button className="gallery-arrow gallery-next" onClick={()=>galleryRef.current?.scrollBy({left:galleryRef.current.clientWidth,behavior:'smooth'})} aria-label="Foto berikutnya"><ChevronLeft/></button></>}</>:<Disc3 size={80}/>}</div>{selected.metadata?.media?.url&&<div className={`detail-media-player${['Audio Lagu','Dokumentasi Alat'].includes(selected.category)?' media-cover-player':''}`}>
-{['Audio Lagu','Dokumentasi Alat'].includes(selected.category)&&imageFor(selected)&&<img className="media-cover-background" src={imageFor(selected)} alt="" aria-hidden="true"/>}{selected.metadata.media.kind==='audio'?<audio controls preload="metadata" src={selected.metadata.media.url}/>:<video controls preload="metadata" src={selected.metadata.media.url}/>}<small>{selected.metadata.media.filename||'Media koleksi'}</small></div>}<div className="detail-copy"><div className="eyebrow">{selected.category} / COLLECTION RECORD</div><h2>{selected.title}</h2><h3>{selected.artist||'Artis belum dicatat'}</h3><p>{selected.metadata?.content_description||'Belum ada deskripsi isi koleksi.'}</p><dl>{[['Genre',selected.genre],['Tahun rilis',selected.year],['Label',selected.label],['Kondisi',selected.condition]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v||'Belum tersedia'}</dd></div>)}</dl><details className="detail-metadata">
+{['Audio Lagu','Dokumentasi Alat'].includes(selected.category)&&imageFor(selected)&&<img className="media-cover-background" src={imageFor(selected)} alt="" aria-hidden="true"/>}{selected.metadata.media.kind==='audio'?<audio controls preload="metadata" src={selected.metadata.media.url}/>:<video controls preload="metadata" src={selected.metadata.media.url}/>}<small>{selected.metadata.media.filename||'Media koleksi'}</small></div>}<div className="detail-copy"><div className="eyebrow">{selected.category} / COLLECTION RECORD</div><h2>{selected.title}</h2><h3>{selected.artist||'Artis belum dicatat'}</h3><p>{selected.metadata?.content_description||'Belum ada deskripsi isi koleksi.'}</p><dl>{[['Genre',selected.genre],['Tahun rilis',selected.year],['Label',selected.label],['Kondisi',selected.condition]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v||'Belum tersedia'}</dd></div>)}<CollectionCitation
+  key={selected.id}
+  item={selected}
+/>
+</dl><details className="detail-metadata">
     <summary>
       <span>METADATA ARSIP</span>
       <span>LIHAT DETAIL +</span>
@@ -971,7 +1059,11 @@ function exportCollections(format){
     ))}
   </div>
 </div>
-  </details></div></div></div>}
+  </details>
+
+
+
+</div></div></div>}
 
 {page==='about'&&<section className="section about-page">
   <div className="eyebrow">ABOUT THE RECORD STORE</div>
@@ -1088,8 +1180,34 @@ function exportCollections(format){
 {notice&&<p className="notice admin-notice">{notice}</p>}
 {!editing&&<KatroBulkImport db={db} prepareImage={prepareImage} onDone={load}/>}
 {!editing&&<KatroBatchOCR db={db} onDone={load}/>}
-{!editing&&<KatroBulkRotate db={db} items={items} onDone={load}/>}{editing&&<form key={editing.id ?? 'new'} className="edit-form" onSubmit={saveItem}><h2>{editing.id?'Edit koleksi':'Tambah koleksi'}</h2><div className="form-grid"><label>Judul<input name="title" required defaultValue={editing.title}/></label><label>Artis<input name="artist" defaultValue={editing.artist}/></label><label>Kategori<select name="category" value={formCategory} onChange={e=>setFormCategory(e.target.value)}>{categories.slice(1).map(c=><option key={c} value={c}>{c}</option>)}</select></label><label>Genre<input name="genre" defaultValue={editing.genre}/></label><label>Tahun rilis<input name="year" defaultValue={editing.year}/></label><label>Label<input name="label" defaultValue={editing.label}/></label><label>Kondisi<input name="condition" defaultValue={editing.condition}/></label><label>Foto koleksi (bisa pilih beberapa)<input name="photos" type="file" accept="image/*,.heic,.heif" multiple onChange={e=>{const chosen=Array.from(e.target.files||[]).filter(f=>f.size>0);setPhotoOrder(current=>[...current,...chosen.map((file,i)=>({kind:"new",file,preview:URL.createObjectURL(file),key:`new-${Date.now()}-${i}-${file.name}`}))]);e.target.value="";}}/><small className="muted">Pilih beberapa foto. Geser thumbnail di bawah untuk mengatur urutan; foto pertama menjadi cover.</small></label>{editing.id&&photoOrder.some(photo=>photo.kind==='existing')&&<label className="wide ocr-reprocess-option"><span><input type="checkbox" name="reprocess_ocr"/> Proses ulang OCR foto lama</span><small className="muted">Centang untuk membaca ulang seluruh foto yang sudah tersimpan pada koleksi ini.</small></label>}{(formCategory==='Audio Lagu'||formCategory==='Dokumentasi Alat')&&<label className="wide media-upload-field">{formCategory==='Audio Lagu'?'File audio lagu':'Video dokumentasi alat'}<input name="media_file" type="file" accept={formCategory==='Audio Lagu'?'audio/*': 'video/*'} /><small className="muted">{formCategory==='Audio Lagu'?'Pilih file audio seperti MP3, WAV, M4A, atau FLAC.':'Pilih video dokumentasi alat seperti MP4, MOV, atau WEBM.'} File akan disimpan di Supabase Storage.</small>{(editing.metadata?.media?.url||editing.metadata?.media?.path)&&<div className="existing-media-preview"><b>File tersimpan: {editing.metadata.media.filename||'Media koleksi'}</b>{editing.metadata.media.kind==='audio'?(editing.metadata.media.bucket === 'collection-private'
+{!editing&&<KatroBulkRotate db={db} items={items} onDone={load}/>}
+
+{!editing&&<KatroBulkAltText db={db} items={items} onDone={load}/>}{editing&&<form key={editing.id ?? 'new'} className="edit-form" onSubmit={saveItem}><h2>{editing.id?'Edit koleksi':'Tambah koleksi'}</h2><div className="form-grid"><label>Judul<input name="title" required defaultValue={editing.title}/></label><label>Artis<input name="artist" defaultValue={editing.artist}/></label><label>Kategori<select name="category" value={formCategory} onChange={e=>setFormCategory(e.target.value)}>{categories.slice(1).map(c=><option key={c} value={c}>{c}</option>)}</select></label><label>Genre<input name="genre" defaultValue={editing.genre}/></label><label>Tahun rilis<input name="year" defaultValue={editing.year}/></label><label>Label<input name="label" defaultValue={editing.label}/></label><label>Kondisi<input name="condition" defaultValue={editing.condition}/></label><label>Foto koleksi (bisa pilih beberapa)<input name="photos" type="file" accept="image/*,.heic,.heif" multiple onChange={e=>{const chosen=Array.from(e.target.files||[]).filter(f=>f.size>0);setPhotoOrder(current=>[...current,...chosen.map((file,i)=>({kind:"new",file,preview:URL.createObjectURL(file),key:`new-${Date.now()}-${i}-${file.name}`}))]);e.target.value="";}}/><small className="muted">Pilih beberapa foto. Geser thumbnail di bawah untuk mengatur urutan; foto pertama menjadi cover.</small></label>{editing.id&&photoOrder.some(photo=>photo.kind==='existing')&&<label className="wide ocr-reprocess-option"><span><input type="checkbox" name="reprocess_ocr"/> Proses ulang OCR foto lama</span><small className="muted">Centang untuk membaca ulang seluruh foto yang sudah tersimpan pada koleksi ini.</small></label>}{(formCategory==='Audio Lagu'||formCategory==='Dokumentasi Alat')&&<label className="wide media-upload-field">{formCategory==='Audio Lagu'?'File audio lagu':'Video dokumentasi alat'}<input name="media_file" type="file" accept={formCategory==='Audio Lagu'?'audio/*': 'video/*'} /><small className="muted">{formCategory==='Audio Lagu'?'Pilih file audio seperti MP3, WAV, M4A, atau FLAC.':'Pilih video dokumentasi alat seperti MP4, MOV, atau WEBM.'} File akan disimpan di Supabase Storage.</small>{(editing.metadata?.media?.url||editing.metadata?.media?.path)&&<div className="existing-media-preview"><b>File tersimpan: {editing.metadata.media.filename||'Media koleksi'}</b>{editing.metadata.media.kind==='audio'?(editing.metadata.media.bucket === 'collection-private'
   ? <PrivateAudio key={editing.metadata.media.path} media={editing.metadata.media}/>
-  : <audio controls preload="metadata" src={editing.metadata.media.url}/>):<video controls preload="metadata" src={editing.metadata.media.url}/>}<small className="muted">Pilih file baru di atas jika ingin mengganti file ini.</small></div>}</label>}{photoOrder.length>0&&<div className="wide existing-images"><span>Urutan foto — tarik thumbnail untuk mengubah posisi. Foto pertama menjadi cover.</span><div className="sortable-photos">{photoOrder.map((photo,index)=><figure key={photo.key} draggable={!saving} onDragStart={()=>setDragIndex(index)} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();movePhoto(dragIndex,index);setDragIndex(null);}} onDragEnd={()=>setDragIndex(null)} className={dragIndex===index?'is-dragging':''}><AdminImage src={photo.kind==='existing'?photo.url:photo.preview} alt={`Foto koleksi ${index+1}`}/><small>{index===0?'COVER':`FOTO ${index+1}`}</small><button type="button" className="outline" disabled={saving} onClick={()=>setPhotoOrder(current=>current.filter((_,i)=>i!==index))}>Hapus foto</button></figure>)}</div></div>}<label className="wide">Deskripsi<textarea name="description" defaultValue={editing.description}/></label></div><details className="metadata-details"><summary>Metadata Dublin Core <span>(lengkapi data arsip)</span></summary><p className="muted">Isi metadata sesuai informasi yang tersedia. Kolom yang belum diketahui boleh dikosongkan dan dilengkapi nanti.</p><div className="form-grid metadata-grid"><label>Identifier / kode arsip<input name="identifier" defaultValue={editing.identifier||''} placeholder="Contoh: KUR-VNY-0001"/></label><label>Contributor<input name="dc_contributor" defaultValue={editing.metadata?.contributor||''}/></label><label>Subject / subjek<input name="dc_subject" defaultValue={editing.metadata?.subject||editing.genre||''}/></label><label>Type<input name="dc_type" defaultValue={editing.metadata?.type||'StillImage'}/></label><label>Format<input name="dc_format" defaultValue={editing.metadata?.format||editing.category||''}/></label><label>Language<input name="dc_language" defaultValue={editing.metadata?.language||''} placeholder="Contoh: ind; eng"/></label><label>Date / tanggal<input name="dc_date" defaultValue={editing.metadata?.date||editing.year||''} placeholder="YYYY-MM-DD atau YYYY"/></label><label>Publisher / penerbit<input name="dc_publisher" defaultValue={editing.metadata?.publisher||editing.label||''}/></label><label className="wide">Deskripsi isi koleksi (ditampilkan di Arsip)<textarea name="content_description" defaultValue={editing.metadata?.content_description||''} placeholder="Jelaskan album, isi kaset/VCD/vinyl, atau lagu-lagu yang terdapat di dalamnya"/></label><label className="wide">Description Dublin Core<textarea name="dc_description" defaultValue={editing.metadata?.description||''} placeholder="Deskripsi objek sesuai metadata Dublin Core"/></label><label className="wide">Source / sumber<input name="dc_source" defaultValue={editing.metadata?.source||''}/></label><label className="wide">Relation / relasi<input name="dc_relation" defaultValue={editing.metadata?.relation||''}/></label><label>Coverage / cakupan<input name="dc_coverage" defaultValue={editing.metadata?.coverage||''}/></label><label>Rights / hak cipta<input name="dc_rights" defaultValue={editing.metadata?.rights||''}/></label></div></details><div className="form-actions"><button type="button" className="outline" onClick={()=>{setEditing(null);setFormCategory('Vinyl');setPhotoOrder([]);}}>Batal</button><button type="submit" className="primary" disabled={saving}>{saving?"Menyimpan...":"Simpan koleksi"}</button></div>{saving&&<div className="save-progress" role="status"><span className="save-spinner"/><div><b>{saveStep||"Sedang menyimpan..."}</b><small>Jangan tutup halaman sampai proses selesai.</small></div></div>}</form>}<div className="admin-list">{adminItems.map(x=><div className="admin-row" key={x.id}><div className="admin-thumb">{imageFor(x)&&<AdminImage src={imageFor(x)}/>}</div><div><b>{x.title}</b><small>{x.category} · {x.artist||'Artis belum dicatat'}</small></div><button onClick={()=>{const imgs=imagesFor(x);setEditing({...x,images:imgs,originalImages:imgs});setFormCategory(x.category||'Vinyl');setPhotoOrder(imgs.map((url,i)=>({kind:'existing',url,key:`old-${x.id}-${i}`})));setNotice('');}}><Edit3 size={16}/></button><button onClick={()=>removeItem(x.id)}><Trash2 size={16}/></button></div>)}</div></>}</section>}
+  : <audio controls preload="metadata" src={editing.metadata.media.url}/>):<video controls preload="metadata" src={editing.metadata.media.url}/>}<small className="muted">Pilih file baru di atas jika ingin mengganti file ini.</small></div>}</label>}{photoOrder.length>0&&<div className="wide existing-images"><span>Urutan foto — tarik thumbnail untuk mengubah posisi. Foto pertama menjadi cover.</span><div className="sortable-photos">{photoOrder.map((photo,index)=><figure key={photo.key} draggable={!saving} onDragStart={()=>setDragIndex(index)} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();movePhoto(dragIndex,index);setDragIndex(null);}} onDragEnd={()=>setDragIndex(null)} className={dragIndex===index?'is-dragging':''}><AdminImage src={photo.kind==='existing'?photo.url:photo.preview} alt={`Foto koleksi ${index+1}`}/><small>{index===0?'COVER':`FOTO ${index+1}`}</small><button type="button" className="outline" disabled={saving} onClick={()=>setPhotoOrder(current=>current.filter((_,i)=>i!==index))}>Hapus foto</button>
+
+<label className="photo-alt-field">
+  Alt Text
+  <textarea
+    rows={3}
+    disabled={saving}
+    placeholder="Jelaskan isi visual foto..."
+    value={
+      photo.altText ??
+      editing?.metadata?.image_alt_texts?.[photo.url] ??
+      ''
+    }
+    onChange={e=>{
+      const value = e.target.value;
+
+      setPhotoOrder(current=>
+        current.map((p,i)=>i===index
+          ? {...p,altText:value}
+          : p
+        )
+      );
+    }}
+  />
+</label></figure>)}</div></div>}<label className="wide">Deskripsi<textarea name="description" defaultValue={editing.description}/></label></div><details className="metadata-details"><summary>Metadata Dublin Core <span>(lengkapi data arsip)</span></summary><p className="muted">Isi metadata sesuai informasi yang tersedia. Kolom yang belum diketahui boleh dikosongkan dan dilengkapi nanti.</p><div className="form-grid metadata-grid"><label>Identifier / kode arsip<input name="identifier" defaultValue={editing.identifier||''} placeholder="Contoh: KUR-VNY-0001"/></label><label>Contributor<input name="dc_contributor" defaultValue={editing.metadata?.contributor||''}/></label><label>Subject / subjek<input name="dc_subject" defaultValue={editing.metadata?.subject||editing.genre||''}/></label><label>Type<input name="dc_type" defaultValue={editing.metadata?.type||'StillImage'}/></label><label>Format<input name="dc_format" defaultValue={editing.metadata?.format||editing.category||''}/></label><label>Language<input name="dc_language" defaultValue={editing.metadata?.language||''} placeholder="Contoh: ind; eng"/></label><label>Date / tanggal<input name="dc_date" defaultValue={editing.metadata?.date||editing.year||''} placeholder="YYYY-MM-DD atau YYYY"/></label><label>Publisher / penerbit<input name="dc_publisher" defaultValue={editing.metadata?.publisher||editing.label||''}/></label><label className="wide">Deskripsi isi koleksi (ditampilkan di Arsip)<textarea name="content_description" defaultValue={editing.metadata?.content_description||''} placeholder="Jelaskan album, isi kaset/VCD/vinyl, atau lagu-lagu yang terdapat di dalamnya"/></label><label className="wide">Description Dublin Core<textarea name="dc_description" defaultValue={editing.metadata?.description||''} placeholder="Deskripsi objek sesuai metadata Dublin Core"/></label><label className="wide">Source / sumber<input name="dc_source" defaultValue={editing.metadata?.source||''}/></label><label className="wide">Relation / relasi<input name="dc_relation" defaultValue={editing.metadata?.relation||''}/></label><label>Coverage / cakupan<input name="dc_coverage" defaultValue={editing.metadata?.coverage||''}/></label><label>Rights / hak cipta<input name="dc_rights" defaultValue={editing.metadata?.rights||''}/></label></div></details><div className="form-actions"><button type="button" className="outline" onClick={()=>{setEditing(null);setFormCategory('Vinyl');setPhotoOrder([]);}}>Batal</button><button type="submit" className="primary" disabled={saving}>{saving?"Menyimpan...":"Simpan koleksi"}</button></div>{saving&&<div className="save-progress" role="status"><span className="save-spinner"/><div><b>{saveStep||"Sedang menyimpan..."}</b><small>Jangan tutup halaman sampai proses selesai.</small></div></div>}</form>}<div className="admin-list">{adminItems.map(x=><div className="admin-row" key={x.id}><div className="admin-thumb">{imageFor(x)&&<AdminImage src={imageFor(x)}/>}</div><div><b>{x.title}</b><small>{x.category} · {x.artist||'Artis belum dicatat'}</small></div><button onClick={()=>{const imgs=imagesFor(x);setEditing({...x,images:imgs,originalImages:imgs});setFormCategory(x.category||'Vinyl');setPhotoOrder(imgs.map((url,i)=>({kind:'existing',url,key:`old-${x.id}-${i}`})));setNotice('');}}><Edit3 size={16}/></button><button onClick={()=>removeItem(x.id)}><Trash2 size={16}/></button></div>)}</div></>}</section>}
   <footer><div className="footer-brand">KATRO <i>RECORDS</i></div><p>Preserving physical music, one record at a time.</p><span>© 2026 KATRO RECORDS DIGITAL ARCHIVE</span></footer></>}
   createRoot(document.getElementById('root')).render(<App/>);

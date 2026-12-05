@@ -1991,3 +1991,33 @@ dialog.katro-zoom-dialog {
 .archive-page .collection-card:hover .cover {
   filter: brightness(1.035);
 }
+/* DOCUMENTATION VIDEO FIT */
+
+/* Sembunyikan nama file video */
+
+.detail-media-player:has(> video) > small {
+  display: none !important;
+}
+
+/* Video memenuhi panel kiri */
+
+@media (min-width: 601px) {
+
+  .detail-modal.has-media:has(> .media-cover-player > video)
+  > .detail-media-player {
+    padding: 0 !important;
+    gap: 0;
+  }
+
+  .detail-modal.has-media:has(> .media-cover-player > video)
+  > .detail-media-player video {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    object-fit: contain;
+    margin: 0;
+    background: transparent;
+  }
+
+}

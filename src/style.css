@@ -2250,3 +2250,77 @@ dialog.katro-zoom-dialog {
 .admin-page .admin-batch-ocr > section > h3 {
   display: none;
 }
+@media (max-width: 900px){
+  .mobile-menu{
+    display:none !important;
+  }
+
+  nav{
+    display:flex !important;
+    width:100%;
+    gap:14px;
+    padding-top:10px;
+    border-top:1px solid var(--line);
+    overflow-x:auto;
+    white-space:nowrap;
+    scrollbar-width:none;
+  }
+
+  nav::-webkit-scrollbar{
+    display:none;
+  }
+
+  nav a{
+    flex:0 0 auto;
+    font-size:14px;
+  }
+}
+/* KATRO - ALWAYS VISIBLE MOBILE NAVBAR */
+
+@media (max-width: 800px) {
+
+  .topbar {
+    height: auto !important;
+    min-height: 0;
+    padding: 12px 4% 0 !important;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .topbar .brand {
+    align-self: flex-start;
+    margin: 0;
+    padding-left: 0;
+  }
+
+  .topbar nav {
+    display: flex !important;
+    position: static !important;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    gap: 2px !important;
+    padding: 4px 0 !important;
+    border-top: 1px solid var(--line);
+    overflow: visible;
+  }
+
+  .topbar nav button {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    font-size: clamp(10px, 2.8vw, 13px);
+    font-weight: 600;
+    padding: 8px 2px;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .topbar .nav-right,
+  .mobile-toggle,
+  .mobile-menu {
+    display: none !important;
+  }
+
+}

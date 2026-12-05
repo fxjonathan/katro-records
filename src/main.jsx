@@ -11,6 +11,13 @@
   import KatroBatchOCR from './KatroBatchOCR.jsx';
   import KatroBulkRotate from './KatroBulkRotate.jsx';
   import KatroBulkAltText from './KatroBulkAltText.jsx';
+  import KatroBulkTracklist from './KatroBulkTracklist.jsx';
+  import {
+  TracklistEditor,
+  TracklistPanel,
+  TracklistSnippet,
+  tracklistText
+} from './KatroTracklist.jsx';
   const supabaseUrl=import.meta.env.VITE_SUPABASE_URL, supabaseKey=import.meta.env.VITE_SUPABASE_ANON_KEY;
   const db=supabaseUrl&&supabaseKey?createClient(supabaseUrl,supabaseKey):null;
   const categories=['Semua','Vinyl','Kaset Pita','VCD Lagu','VCD Film','Audio Lagu','Dokumentasi Alat'];
@@ -630,7 +637,7 @@ useEffect(()=>{
     x.metadata?.content_description,
     x.metadata?.description,
     x.metadata?.subject,
-    x.metadata?.ocr_text
+    tracklistText(x)
   ].join(' '));
 
   const y=yearOf(x.year||x.metadata?.date);
@@ -652,7 +659,22 @@ useEffect(()=>{
       .replace(/\s+/g,' ')
       .includes(query.toLowerCase().trim().replace(/\s+/g,' '));
   }),[items,category,genreFilter,yearFrom,yearTo,query]);
-  function resetFilters(){setCategory('Semua');setGenreFilter('Semua');setYearFrom('');setYearTo('');setQuery('');}
+  useEffect(()=>{
+  if(page!=='admin' || !editing) return;
+
+  const frame = requestAnimationFrame(()=>{
+    document
+      .querySelector('.admin-page .edit-form')
+      ?.scrollIntoView({
+        behavior:'instant',
+        block:'start'
+      });
+  });
+
+  return ()=>cancelAnimationFrame(frame);
+},[editing,page]);
+
+function resetFilters(){setCategory('Semua');setGenreFilter('Semua');setYearFrom('');setYearTo('');setQuery('');}
 
   const counts=useMemo(()=>Object.fromEntries(categories.slice(1).map(c=>[c,items.filter(x=>x.category===c).length])),[items]);
   function go(p){
@@ -700,7 +722,11 @@ const reprocessOcr = fd.get('reprocess_ocr') === 'on';
           coverage: read('dc_coverage'),
           rights: read('dc_rights'),
           media: editing?.metadata?.media || null,
-          ocr_text: reprocessOcr ? '' : (editing?.metadata?.ocr_text || '')
+          ocr_tracklist: fd.has('ocr_tracklist')
+  ? read('ocr_tracklist')
+  : (editing?.metadata?.ocr_tracklist || ''),
+
+ocr_text: reprocessOcr ? '' : (editing?.metadata?.ocr_text || '')
         },
         images: []
       };
@@ -994,7 +1020,9 @@ function exportCollections(format){
   style={{
     rotate:`${photoAngle(x.metadata?.image_rotations,imageFor(x))}deg`
   }}
-/>:<div className="no-cover"><img className="default-katro-cover" src="/logo-katro.webp" alt="Katro Records"/><span>KATRO RECORDS</span></div>}<span className="format-tag">{x.category}</span></div><div className="card-info"><h3>{x.title}</h3><p>{x.artist||'Artis belum dicatat'}</p>{x.metadata?.content_description&&<p className="card-description">{x.metadata.content_description}</p>}<small>{x.genre||'Genre belum dicatat'}</small></div></button>)}</div>}{filtered.length===0&&<div className="empty">Tidak ada koleksi yang cocok dengan pencarian.</div>}</section>}
+/>:<div className="no-cover"><img className="default-katro-cover" src="/logo-katro.webp" alt="Katro Records"/><span>KATRO RECORDS</span></div>}<span className="format-tag">{x.category}</span></div><div className="card-info"><h3>{x.title}</h3><p>{x.artist||'Artis belum dicatat'}</p>{x.metadata?.content_description&&<p className="card-description">{x.metadata.content_description}</p>}<TracklistSnippet item={x} query={query}/>
+
+<small>{x.genre||'Genre belum dicatat'}</small></div></button>)}</div>}{filtered.length===0&&<div className="empty">Tidak ada koleksi yang cocok dengan pencarian.</div>}</section>}
   {selected&&<div className="modal-back" onClick={()=>setSelected(null)}><div className={`detail-modal${selected.metadata?.media?.url?` has-media${imagesFor(selected).length?' has-photos':' no-photos'}`:''}`} onClick={e=>e.stopPropagation()}><button className="close" onClick={()=>setSelected(null)}><X/></button><div className={`detail-image${(['Audio Lagu','Dokumentasi Alat'].includes(selected.category)&&selected.metadata?.media?.url)?' media-cover-hidden':''}`}>{imagesFor(selected).length?<><div className="detail-gallery-track" ref={galleryRef}>{imagesFor(selected).map((src,i)=><div className="detail-gallery-slide" key={`${src}-${i}`}><ZoomableImage
   src={src}
   alt={imageAlt(
@@ -1012,7 +1040,15 @@ altTexts={selected.metadata?.image_alt_texts || {}}
   key={selected.id}
   item={selected}
 />
-</dl><details className="detail-metadata">
+</dl>
+
+<TracklistPanel
+  key={selected.id}
+  item={selected}
+  initialQuery={query}
+/>
+
+<details className="detail-metadata">
     <summary>
       <span>METADATA ARSIP</span>
       <span>LIHAT DETAIL +</span>
@@ -1179,10 +1215,26 @@ altTexts={selected.metadata?.image_alt_texts || {}}
 </div>
 {notice&&<p className="notice admin-notice">{notice}</p>}
 {!editing&&<KatroBulkImport db={db} prepareImage={prepareImage} onDone={load}/>}
-{!editing&&<KatroBatchOCR db={db} onDone={load}/>}
+{!editing&&(
+  <details className="admin-batch-ocr">
+    <summary>OCR koleksi massal</summary>
+    <KatroBatchOCR db={db} onDone={load}/>
+  </details>
+)}
 {!editing&&<KatroBulkRotate db={db} items={items} onDone={load}/>}
 
-{!editing&&<KatroBulkAltText db={db} items={items} onDone={load}/>}{editing&&<form key={editing.id ?? 'new'} className="edit-form" onSubmit={saveItem}><h2>{editing.id?'Edit koleksi':'Tambah koleksi'}</h2><div className="form-grid"><label>Judul<input name="title" required defaultValue={editing.title}/></label><label>Artis<input name="artist" defaultValue={editing.artist}/></label><label>Kategori<select name="category" value={formCategory} onChange={e=>setFormCategory(e.target.value)}>{categories.slice(1).map(c=><option key={c} value={c}>{c}</option>)}</select></label><label>Genre<input name="genre" defaultValue={editing.genre}/></label><label>Tahun rilis<input name="year" defaultValue={editing.year}/></label><label>Label<input name="label" defaultValue={editing.label}/></label><label>Kondisi<input name="condition" defaultValue={editing.condition}/></label><label>Foto koleksi (bisa pilih beberapa)<input name="photos" type="file" accept="image/*,.heic,.heif" multiple onChange={e=>{const chosen=Array.from(e.target.files||[]).filter(f=>f.size>0);setPhotoOrder(current=>[...current,...chosen.map((file,i)=>({kind:"new",file,preview:URL.createObjectURL(file),key:`new-${Date.now()}-${i}-${file.name}`}))]);e.target.value="";}}/><small className="muted">Pilih beberapa foto. Geser thumbnail di bawah untuk mengatur urutan; foto pertama menjadi cover.</small></label>{editing.id&&photoOrder.some(photo=>photo.kind==='existing')&&<label className="wide ocr-reprocess-option"><span><input type="checkbox" name="reprocess_ocr"/> Proses ulang OCR foto lama</span><small className="muted">Centang untuk membaca ulang seluruh foto yang sudah tersimpan pada koleksi ini.</small></label>}{(formCategory==='Audio Lagu'||formCategory==='Dokumentasi Alat')&&<label className="wide media-upload-field">{formCategory==='Audio Lagu'?'File audio lagu':'Video dokumentasi alat'}<input name="media_file" type="file" accept={formCategory==='Audio Lagu'?'audio/*': 'video/*'} /><small className="muted">{formCategory==='Audio Lagu'?'Pilih file audio seperti MP3, WAV, M4A, atau FLAC.':'Pilih video dokumentasi alat seperti MP4, MOV, atau WEBM.'} File akan disimpan di Supabase Storage.</small>{(editing.metadata?.media?.url||editing.metadata?.media?.path)&&<div className="existing-media-preview"><b>File tersimpan: {editing.metadata.media.filename||'Media koleksi'}</b>{editing.metadata.media.kind==='audio'?(editing.metadata.media.bucket === 'collection-private'
+{!editing&&<KatroBulkAltText db={db} items={items} onDone={load}/>}
+
+{!editing&&<KatroBulkTracklist db={db} items={items} onDone={load}/>}{editing&&<form key={editing.id ?? 'new'} className="edit-form" onSubmit={saveItem}><h2>{editing.id?'Edit koleksi':'Tambah koleksi'}</h2><div className="form-grid"><label>Judul<input name="title" required defaultValue={editing.title}/></label><label>Artis<input name="artist" defaultValue={editing.artist}/></label><label>Kategori<select name="category" value={formCategory} onChange={e=>setFormCategory(e.target.value)}>{categories.slice(1).map(c=><option key={c} value={c}>{c}</option>)}</select></label><label>Genre<input name="genre" defaultValue={editing.genre}/></label><label>Tahun rilis<input name="year" defaultValue={editing.year}/></label><label>Label<input name="label" defaultValue={editing.label}/></label><label>Kondisi<input name="condition" defaultValue={editing.condition}/></label><label>Foto koleksi (bisa pilih beberapa)<input name="photos" type="file" accept="image/*,.heic,.heif" multiple onChange={e=>{const chosen=Array.from(e.target.files||[]).filter(f=>f.size>0);setPhotoOrder(current=>[...current,...chosen.map((file,i)=>({kind:"new",file,preview:URL.createObjectURL(file),key:`new-${Date.now()}-${i}-${file.name}`}))]);e.target.value="";}}/><small className="muted">Pilih beberapa foto. Geser thumbnail di bawah untuk mengatur urutan; foto pertama menjadi cover.</small></label>{editing.id&&photoOrder.some(photo=>photo.kind==='existing')&&<label className="wide ocr-reprocess-option"><span><input type="checkbox" name="reprocess_ocr"/> Proses ulang OCR foto lama</span><small className="muted">Centang untuk membaca ulang seluruh foto yang sudah tersimpan pada koleksi ini.</small></label>}<TracklistEditor
+  item={editing}
+  category={formCategory}
+  photos={photoOrder}
+  resolveImageUrl={resolveImageUrl}
+  prepareImage={prepareImage}
+  saving={saving}
+/>
+
+{(formCategory==='Audio Lagu'||formCategory==='Dokumentasi Alat')&&<label className="wide media-upload-field">{formCategory==='Audio Lagu'?'File audio lagu':'Video dokumentasi alat'}<input name="media_file" type="file" accept={formCategory==='Audio Lagu'?'audio/*': 'video/*'} /><small className="muted">{formCategory==='Audio Lagu'?'Pilih file audio seperti MP3, WAV, M4A, atau FLAC.':'Pilih video dokumentasi alat seperti MP4, MOV, atau WEBM.'} File akan disimpan di Supabase Storage.</small>{(editing.metadata?.media?.url||editing.metadata?.media?.path)&&<div className="existing-media-preview"><b>File tersimpan: {editing.metadata.media.filename||'Media koleksi'}</b>{editing.metadata.media.kind==='audio'?(editing.metadata.media.bucket === 'collection-private'
   ? <PrivateAudio key={editing.metadata.media.path} media={editing.metadata.media}/>
   : <audio controls preload="metadata" src={editing.metadata.media.url}/>):<video controls preload="metadata" src={editing.metadata.media.url}/>}<small className="muted">Pilih file baru di atas jika ingin mengganti file ini.</small></div>}</label>}{photoOrder.length>0&&<div className="wide existing-images"><span>Urutan foto — tarik thumbnail untuk mengubah posisi. Foto pertama menjadi cover.</span><div className="sortable-photos">{photoOrder.map((photo,index)=><figure key={photo.key} draggable={!saving} onDragStart={()=>setDragIndex(index)} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();movePhoto(dragIndex,index);setDragIndex(null);}} onDragEnd={()=>setDragIndex(null)} className={dragIndex===index?'is-dragging':''}><AdminImage src={photo.kind==='existing'?photo.url:photo.preview} alt={`Foto koleksi ${index+1}`}/><small>{index===0?'COVER':`FOTO ${index+1}`}</small><button type="button" className="outline" disabled={saving} onClick={()=>setPhotoOrder(current=>current.filter((_,i)=>i!==index))}>Hapus foto</button>
 

@@ -2021,3 +2021,232 @@ dialog.katro-zoom-dialog {
   }
 
 }
+/* KATRO - OCR TRACKLIST */
+
+.detail-copy .detail-ocr {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.detail-ocr summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 17px 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.detail-ocr summary::-webkit-details-marker {
+  display: none;
+}
+
+.katro-ocr-toggle {
+  font-size: 9px;
+  color: var(--muted);
+}
+
+.katro-ocr-toggle::after {
+  content: 'BUKA +';
+}
+
+.detail-ocr[open] .katro-ocr-toggle::after {
+  content: 'TUTUP −';
+}
+
+.katro-ocr-body {
+  background: #e2dfd4;
+  padding: 14px;
+  margin-bottom: 14px;
+  font-size: 12px;
+}
+
+.detail-copy .katro-ocr-body p {
+  margin: 0 0 10px;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.katro-ocr-body input {
+  width: 100%;
+  padding: 9px;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.katro-ocr-body small {
+  display: block;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.katro-ocr-lines {
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+
+.katro-ocr-body mark,
+.katro-ocr-snippet mark {
+  background: #e9d49b;
+  color: #171717;
+}
+
+/* OCR SEARCH RESULT */
+
+.katro-ocr-snippet {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  margin: 10px 0;
+  background: #dedacf;
+  font-size: 10px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+
+.katro-ocr-snippet > span {
+  display: block;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+/* ADMIN OCR EDITOR */
+
+.katro-tracklist-editor {
+  grid-column: 1 / -1;
+  min-width: 0;
+  border: 1px solid var(--line);
+  padding: 18px;
+  margin: 18px 0;
+}
+
+.katro-tracklist-editor h3 {
+  font-size: 14px;
+  margin: 0 0 10px;
+}
+
+.katro-tracklist-editor textarea {
+  width: 100%;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.katro-ocr-admin-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* ADMIN AUTO SCROLL */
+
+.admin-page .edit-form {
+  scroll-margin-top: 100px;
+}
+
+/* INDEPENDENT OCR SCROLL */
+
+@media (min-width: 601px) {
+
+  .detail-modal:not(.has-media)
+  > .detail-copy:has(.detail-ocr) {
+    overflow-y: auto !important;
+    scrollbar-width: none !important;
+    overscroll-behavior-y: contain;
+  }
+
+  .detail-modal:not(.has-media)
+  > .detail-copy:has(.detail-ocr)::-webkit-scrollbar {
+    display: none !important;
+  }
+
+}
+/* KATRO - COMPACT ADMIN PANELS */
+
+.admin-page details.edit-form,
+.admin-page .admin-batch-ocr,
+.admin-page .katro-bulk-rotate,
+.admin-page .katro-bulk-alt,
+.admin-page .katro-bulk-tracklist {
+  margin: 8px 0 !important;
+  padding: 10px 16px !important;
+  border: 1px solid var(--line);
+  box-sizing: border-box;
+}
+
+/* Ukuran judul panel */
+
+.admin-page .kr-head h3,
+.admin-page .ka-head h3,
+.admin-page .kbt-head h3 {
+  font-size: 13px !important;
+  font-weight: 600;
+  margin: 0 !important;
+}
+
+/* Tombol buka dan tutup panel */
+
+.admin-page .kr-head button,
+.admin-page .ka-head button,
+.admin-page .kbt-head button {
+  font-size: 11px !important;
+  padding: 6px 10px !important;
+  min-height: 30px !important;
+}
+
+/* Panel Import dan OCR */
+
+.admin-page details.edit-form > summary,
+.admin-page .admin-batch-ocr > summary {
+  font-size: 13px !important;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 30px;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.admin-page details.edit-form > summary::-webkit-details-marker,
+.admin-page .admin-batch-ocr > summary::-webkit-details-marker {
+  display: none;
+}
+
+.admin-page details.edit-form > summary::after,
+.admin-page .admin-batch-ocr > summary::after {
+  content: 'Buka panel';
+  font-size: 11px;
+  font-weight: 400;
+  border: 1px solid var(--line);
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+.admin-page details.edit-form[open] > summary::after,
+.admin-page .admin-batch-ocr[open] > summary::after {
+  content: 'Tutup panel';
+}
+
+/* Hilangkan panel ganda di dalam OCR */
+
+.admin-page .admin-batch-ocr > section {
+  border: 0 !important;
+  padding: 10px 0 0 !important;
+  margin: 0 !important;
+}
+
+.admin-page .admin-batch-ocr > section > h3 {
+  display: none;
+}

@@ -912,7 +912,14 @@ function exportCollections(format){
   let extension='';
 
   if(format==='json'){
-    content=JSON.stringify(items,null,2);
+    content=JSON.stringify(
+  items.map(x=>{
+    const {ocr_text, ...metadata} = x.metadata || {};
+    return {...x, metadata};
+  }),
+  null,
+  2
+);
     mime='application/json;charset=utf-8';
     extension='json';
   }else{
@@ -922,7 +929,12 @@ function exportCollections(format){
       'Contributor','Subject','Type','Format','Language',
       'Date','Publisher','Content Description',
       'DC Description','Source','Relation','Coverage','Rights',
-      'Images','Media','Created At'
+      'Images','Media',
+      'OCR Tracklist',
+      'Image Alt Texts','Image Rotations',
+      'Media Filename','Media MIME Type',
+      'Media Size (Bytes)','Media Kind',
+      'Created At'
     ];
 
     const escapeCSV=(value)=>{
@@ -947,7 +959,15 @@ function exportCollections(format){
         m.contributor,m.subject,m.type,m.format,m.language,
         m.date,m.publisher,m.content_description,
         m.description,m.source,m.relation,m.coverage,m.rights,
-        x.images,m.media,x.created_at
+        x.images,m.media,
+        m.ocr_tracklist || '',
+        m.image_alt_texts || {},
+        m.image_rotations || {},
+        m.media?.filename || '',
+        m.media?.mime_type || '',
+        m.media?.size ?? '',
+        m.media?.kind || '',
+        x.created_at
       ];
     });
 

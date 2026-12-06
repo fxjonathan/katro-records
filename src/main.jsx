@@ -1005,7 +1005,7 @@ function exportCollections(format){
 <section className="exhibition-purpose">
   <div className="purpose-heading">
     <span>ABOUT THIS EXHIBITION</span>
-    <h2>Tujuan <em>Pameran.</em></h2>
+    <h2>Tujuan <em>Website.</em></h2>
   </div>
 
   <div className="purpose-content">

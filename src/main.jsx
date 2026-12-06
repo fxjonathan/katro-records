@@ -1010,7 +1010,7 @@ function exportCollections(format){
 
   <div className="purpose-content">
     <p>
-      Pameran arsip digital Katro Records bertujuan memperkenalkan,
+      Website arsip digital Katro Records bertujuan memperkenalkan,
       mendokumentasikan, dan menjaga informasi mengenai koleksi musik
       fisik agar dapat diakses oleh publik.
     </p>

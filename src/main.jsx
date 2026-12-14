@@ -533,36 +533,57 @@ function App(){const galleryRef=useRef(null);const[items,setItems]=useState([]),
   const [adminUserId,setAdminUserId]=useState(null);
   const [authReady,setAuthReady]=useState(false);
   const isAdmin=!!session && adminUserId===session.user.id;
+  const [archiveStatus,setArchiveStatus]=useState('');
+  const loadSequence=useRef(0);
+
   async function load(){
+    const sequence=++loadSequence.current;
     setLoading(true);
-
-    if(db){
-      const {data,error}=await db
-        .from('collections')
-        .select('*')
-        .order('category')
-        .order('title');
-
-      if(!error){
-        setAdminItems(data || []);
-        setItems(exhibitionOnly(data || []));
-      }else{
-        console.error(error);
-        await fallback();
+    let timer;
+    const controller=new AbortController();
+    try {
+      if(!db) throw new Error('Supabase belum terhubung');
+      const result=await Promise.race([
+        db.from('collections').select('*').order('category').order('title')
+          .abortSignal(controller.signal),
+        new Promise((_,reject)=>{
+          timer=setTimeout(()=>{
+            controller.abort();
+            reject(new Error('Waktu akses Supabase habis'));
+          },8000);
+        })
+      ]);
+      if(result.error) throw result.error;
+      if(sequence!==loadSequence.current) return;
+      setAdminItems(result.data || []);
+      setItems(exhibitionOnly(result.data || []));
+      setArchiveStatus('');
+    } catch(error) {
+      console.warn('Akses arsip utama gagal:',error);
+      if(sequence!==loadSequence.current) return;
+      setAdminItems([]);
+      try {
+        const response=await fetch('/catalog-fallback.json',{cache:'no-cache'});
+        if(!response.ok) throw new Error('Katalog cadangan tidak tersedia');
+        const data=await response.json();
+        if(!Array.isArray(data)) throw new Error('Format katalog cadangan tidak valid');
+        if(sequence!==loadSequence.current) return;
+        setItems(exhibitionOnly(data));
+        setArchiveStatus('snapshot');
+      } catch(fallbackError) {
+        console.error(fallbackError);
+        if(sequence!==loadSequence.current) return;
+        setItems([]);
+        setArchiveStatus('unavailable');
       }
-    }else{
-      await fallback();
+    } finally {
+      clearTimeout(timer);
+      if(sequence===loadSequence.current) setLoading(false);
     }
-
-    setLoading(false);
   }
 
-  async function fallback(){
-    const r=await fetch('/catalog.json');
-    const data = await r.json();
-    setAdminItems(data);
-    setItems(exhibitionOnly(data));
-  }
+  // Public archive loading must not wait for the authentication service.
+  useEffect(()=>{load();},[]);
   useEffect(()=>{
   if(!db){
     setAuthReady(true);
@@ -600,7 +621,7 @@ useEffect(()=>{
       }
     }
 
-    if(active) await load();
+    if(active && session) await load();
   }
 
   checkAccess();
@@ -1000,6 +1021,12 @@ function exportCollections(format){
   <button onClick={()=>go('about')}>Tentang</button>
   <button onClick={()=>go('curation')}>Tentang Kurasi</button>
 </nav><div className="nav-right"></div></header>
+  {page!=='admin' && archiveStatus==='unavailable' && <div role="status" style={{padding:'12px 24px',background:'#eee5d2',color:'#30291f',fontSize:'14px',lineHeight:1.5}}>
+    {archiveStatus==='snapshot'
+      ? 'Mode arsip cadangan — metadata berdasarkan ekspor 6 Desember 2026. Sebagian foto, daftar lagu OCR, dan video belum tersedia sementara layanan utama dalam pemulihan.'
+      : 'Arsip sementara tidak dapat dimuat. Silakan coba kembali nanti.'}
+  </div>}
+
   {page==='home'&&<><section className="hero"><div className="hero-index"><span>INDEPENDENT RECORD STORE</span><span>JAKARTA / INDONESIA</span></div><div className="hero-copy"><div className="eyebrow"><span/> AN ARCHIVE OF PHYSICAL SOUND</div><h1>KEEP THE<br/><em>RECORD</em><br/>SPINNING<span className="period">.</span></h1><p>Kaset, piringan hitam, dan rilisan yang menyimpan cerita. Sebagian koleksi Katro Records, dicatat dan dirawat dalam satu arsip digital.</p><button className="primary" onClick={()=>go('archive')}>MASUK KE ARSIP <ArrowUpRight size={17}/></button><div className="hero-foot">EST. ONLINE 2019 <span>／</span> STORE SINCE 2023</div></div><div className="hero-art"><div className="hero-record"><div className="record-label katro-record-logo"><img src="/katro-logo-hd.webp" alt="Katro Records"/></div></div><div className="hero-sleeve"><b className="sleeve-katro">KATRO</b>
 <i className="sleeve-records">RECORDS</i><small>SELECTED<br/>SOUNDS<br/>VOL. 01</small></div><div className="hero-caption">FIG. 01 — THE OBJECT IS PART OF THE SOUND</div></div><div className="hero-bottomline"><span>01 / 05 FORMATS</span><span>VINYL · CASSETTE · VCD</span><span>SCROLL TO EXPLORE ↓</span></div></section>
 <section className="exhibition-purpose">
@@ -1027,7 +1054,7 @@ function exportCollections(format){
   style={{
     rotate:`${photoAngle(x.metadata?.image_rotations,imageFor(x))}deg`
   }}
-/>:<div className="pick-no-cover"><img src="/logo-katro.webp" alt="Katro Records"/></div>}<span>0{i+1} / {x.category}</span><b>{x.title}</b></button>)}</div></section><section className="section"><div className="section-head"><div><div className="eyebrow">BROWSE THE COLLECTION</div><h2>Explore the <em>formats.</em></h2></div><button className="text-link" onClick={()=>go('archive')}>Lihat semua arsip <ArrowUpRight size={16}/></button></div><div className="format-grid">{[{n:'01',t:'Vinyl',d:'Piringan hitam',c:counts.Vinyl||0},{n:'02',t:'Kaset Pita',d:'Magnetic tape',c:counts['Kaset Pita']||0},{n:'03',t:'VCD Lagu',d:'Music video collection',c:counts['VCD Lagu']||0},{n:'04',t:'VCD Film',d:'Film on disc',c:counts['VCD Film']||0},{n:'05',t:'Dokumentasi Alat',d:'Audio equipment',c:counts['Dokumentasi Alat']||0}].map(a=><button className="format-card" key={a.t} onClick={()=>{setCategory(a.t);go('archive')}}><span>{a.n} / FORMAT</span><h3>{a.t}</h3><p>{a.d}</p><b>{a.c} <small>ITEM</small></b><ArrowUpRight className="format-arrow"/></button>)}</div></section><section className="quote-band"><span>“</span><p>Setiap rilisan punya cerita, setiap suara menyimpan ingatan.</p><small>— KATRO RECORDS</small></section></>}
+/>:<div className="pick-no-cover"><img src="/logo.webp" alt="Katro Records"/></div>}<span>0{i+1} / {x.category}</span><b>{x.title}</b></button>)}</div></section><section className="section"><div className="section-head"><div><div className="eyebrow">BROWSE THE COLLECTION</div><h2>Explore the <em>formats.</em></h2></div><button className="text-link" onClick={()=>go('archive')}>Lihat semua arsip <ArrowUpRight size={16}/></button></div><div className="format-grid">{[{n:'01',t:'Vinyl',d:'Piringan hitam',c:counts.Vinyl||0},{n:'02',t:'Kaset Pita',d:'Magnetic tape',c:counts['Kaset Pita']||0},{n:'03',t:'VCD Lagu',d:'Music video collection',c:counts['VCD Lagu']||0},{n:'04',t:'VCD Film',d:'Film on disc',c:counts['VCD Film']||0},{n:'05',t:'Dokumentasi Alat',d:'Audio equipment',c:counts['Dokumentasi Alat']||0}].map(a=><button className="format-card" key={a.t} onClick={()=>{setCategory(a.t);go('archive')}}><span>{a.n} / FORMAT</span><h3>{a.t}</h3><p>{a.d}</p><b>{a.c} <small>ITEM</small></b><ArrowUpRight className="format-arrow"/></button>)}</div></section><section className="quote-band"><span>“</span><p>Setiap rilisan punya cerita, setiap suara menyimpan ingatan.</p><small>— KATRO RECORDS</small></section></>}
   {page==='timeline'&&<KatroTimeline items={items} imageFor={imageFor} onSelect={setSelected} loading={loading}/>}
   {page==='archive'&&<section className="section archive-page"><div className="eyebrow">THE COLLECTION DATABASE</div><h1 className="page-title">Digital <em>Archive.</em></h1><p className="muted">Temukan rilisan fisik yang terdokumentasi di Katro Records.</p><div className="archive-tools"><div className="searchbox"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cari judul, artis, genre, atau kode arsip..."/></div><button className={`filter-toggle ${filterOpen?'active':''}`} onClick={()=>setFilterOpen(v=>!v)} aria-expanded={filterOpen}><SlidersHorizontal size={16}/> Filter</button><div className="export-buttons"><button className="filter-toggle" onClick={()=>exportCollections('csv')}><Archive size={16}/> CSV</button><button className="filter-toggle" onClick={()=>exportCollections('json')}><Archive size={16}/> JSON</button></div><span>{filtered.length} koleksi ditemukan</span></div>{filterOpen&&<div className="archive-filter-panel"><div className="archive-filter-head"><b>Filter koleksi</b><button type="button" className="filter-reset" onClick={resetFilters}>Reset filter</button></div><div className="archive-filter-fields"><label>Kategori<select value={category} onChange={e=>{setCategory(e.target.value);setYearFrom("");setYearTo("");}}>{categories.filter(c=>c!=='Audio Lagu').map(c=><option key={c} value={c}>{c}</option>)}</select></label><label>Genre<select value={genreFilter} onChange={e=>setGenreFilter(e.target.value)}><option value="Semua">Semua genre</option>{genres.map(g=><option key={g} value={g}>{g}</option>)}</select></label><div className="year-filter"><b>Tahun rilis</b><div className="year-filter-values"><span>{hasYearData?(yearFrom||minAvailableYear):"—"}</span><span>{hasYearData?(yearTo||maxAvailableYear):"—"}</span></div>{hasYearData?<><div className="year-range-inputs" style={{'--range-start':`${rangeStartPercent}%`,'--range-end':`${rangeEndPercent}%`}}><input aria-label="Tahun minimum" type="range" min={minAvailableYear} max={maxAvailableYear} value={selectedYearFrom} disabled={minAvailableYear===maxAvailableYear} onChange={e=>{const v=Number(e.target.value);setYearFrom(String(v));if(v>selectedYearTo)setYearTo(String(v));}}/><input aria-label="Tahun maksimum" type="range" min={minAvailableYear} max={maxAvailableYear} value={selectedYearTo} disabled={minAvailableYear===maxAvailableYear} onChange={e=>{const v=Number(e.target.value);setYearTo(String(v));if(v<selectedYearFrom)setYearFrom(String(v));}}/></div><small className="muted">{minAvailableYear===maxAvailableYear?'Hanya tersedia satu tahun rilis untuk pilihan ini.':'Geser kedua penanda untuk menentukan rentang tahun.'}</small></>:<small className="muted year-empty">Belum ada data tahun rilis untuk kategori dan genre ini.</small>}</div></div></div>}<div className="filters">{categories.filter(c=>c!=='Audio Lagu').map(c=><button className={category===c?'active':''} onClick={()=>{setCategory(c);setYearFrom("");setYearTo("");}} key={c}>{c}</button>)}</div>{loading?<p>Memuat arsip...</p>:<div className="collection-grid">{filtered.map(x=><button className="collection-card" key={x.id} onClick={()=>setSelected(x)}><div className="cover">{imageFor(x)?<img
   src={imageFor(x)}
@@ -1040,7 +1067,7 @@ function exportCollections(format){
   style={{
     rotate:`${photoAngle(x.metadata?.image_rotations,imageFor(x))}deg`
   }}
-/>:<div className="no-cover"><img className="default-katro-cover" src="/logo-katro.webp" alt="Katro Records"/><span>KATRO RECORDS</span></div>}<span className="format-tag">{x.category}</span></div><div className="card-info"><h3>{x.title}</h3><p>{x.artist||'Artis belum dicatat'}</p>{x.metadata?.content_description&&<p className="card-description">{x.metadata.content_description}</p>}<TracklistSnippet item={x} query={query}/>
+/>:<div className="no-cover"><img className="default-katro-cover" src="/logo.webp" alt="Katro Records"/><span>KATRO RECORDS</span></div>}<span className="format-tag">{x.category}</span></div><div className="card-info"><h3>{x.title}</h3><p>{x.artist||'Artis belum dicatat'}</p>{x.metadata?.content_description&&<p className="card-description">{x.metadata.content_description}</p>}<TracklistSnippet item={x} query={query}/>
 
 <small>{x.genre||'Genre belum dicatat'}</small></div></button>)}</div>}{filtered.length===0&&<div className="empty">Tidak ada koleksi yang cocok dengan pencarian.</div>}</section>}
   {selected&&<div className="modal-back" onClick={()=>setSelected(null)}><div className={`detail-modal${selected.metadata?.media?.url?` has-media${imagesFor(selected).length?' has-photos':' no-photos'}`:''}`} onClick={e=>e.stopPropagation()}><button className="close" onClick={()=>setSelected(null)}><X/></button><div className={`detail-image${(['Audio Lagu','Dokumentasi Alat'].includes(selected.category)&&selected.metadata?.media?.url)?' media-cover-hidden':''}`}>{imagesFor(selected).length?<><div className="detail-gallery-track" ref={galleryRef}>{imagesFor(selected).map((src,i)=><div className="detail-gallery-slide" key={`${src}-${i}`}><ZoomableImage
@@ -1056,7 +1083,7 @@ function exportCollections(format){
   rotations={selected.metadata?.image_rotations || {}}
 altTexts={selected.metadata?.image_alt_texts || {}}
 /><span>{String(i+1).padStart(2,'0')} / {String(imagesFor(selected).length).padStart(2,'0')}</span></div>)}</div>{imagesFor(selected).length>1&&<><button className="gallery-arrow gallery-prev" onClick={()=>galleryRef.current?.scrollBy({left:-galleryRef.current.clientWidth,behavior:'smooth'})} aria-label="Foto sebelumnya"><ChevronLeft/></button><button className="gallery-arrow gallery-next" onClick={()=>galleryRef.current?.scrollBy({left:galleryRef.current.clientWidth,behavior:'smooth'})} aria-label="Foto berikutnya"><ChevronLeft/></button></>}</>:<Disc3 size={80}/>}</div>{selected.metadata?.media?.url&&<div className={`detail-media-player${['Audio Lagu','Dokumentasi Alat'].includes(selected.category)?' media-cover-player':''}`}>
-{['Audio Lagu','Dokumentasi Alat'].includes(selected.category)&&imageFor(selected)&&<img className="media-cover-background" src={imageFor(selected)} alt="" aria-hidden="true"/>}{selected.metadata.media.kind==='audio'?<audio controls preload="metadata" src={selected.metadata.media.url}/>:<video controls preload="metadata" src={selected.metadata.media.url}/>}<small>{selected.metadata.media.filename||'Media koleksi'}</small></div>}<div className="detail-copy"><div className="eyebrow">{selected.category} / COLLECTION RECORD</div><h2>{selected.title}</h2><h3>{selected.artist||'Artis belum dicatat'}</h3><p>{selected.metadata?.content_description||'Belum ada deskripsi isi koleksi.'}</p><dl>{[['Genre',selected.genre],['Tahun rilis',selected.year],['Label',selected.label],['Kondisi',selected.condition]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v||'Belum tersedia'}</dd></div>)}<CollectionCitation
+{['Audio Lagu','Dokumentasi Alat'].includes(selected.category)&&imageFor(selected)&&<img className="media-cover-background" src={imageFor(selected)} alt="" aria-hidden="true"/>}{selected.metadata.media.kind==='audio'?<audio controls preload="metadata" src={selected.metadata.media.url}/>:<video controls preload="none" playsInline poster={imageFor(selected)||undefined} src={selected.metadata.media.url}/>}<small>{selected.metadata.media.filename||'Media koleksi'}</small></div>}<div className="detail-copy"><div className="eyebrow">{selected.category} / COLLECTION RECORD</div><h2>{selected.title}</h2><h3>{selected.artist||'Artis belum dicatat'}</h3><p>{selected.metadata?.content_description||'Belum ada deskripsi isi koleksi.'}</p><dl>{[['Genre',selected.genre],['Tahun rilis',selected.year],['Label',selected.label],['Kondisi',selected.condition]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v||'Belum tersedia'}</dd></div>)}<CollectionCitation
   key={selected.id}
   item={selected}
 />
